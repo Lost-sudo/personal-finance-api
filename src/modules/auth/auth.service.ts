@@ -9,8 +9,8 @@ import { RefreshTokenService } from './refresh-token.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
-import { User } from '../../generated/prisma/client.js';
 import { AuthResponseDto } from './dto/auth-response.dto.js';
+import { toSafeUser } from '../../common/utils/safe-user.js';
 
 // Generic failures: never reveal which credential was wrong.
 const GENERIC_LOGIN_ERROR = 'Invalid email or password';
@@ -49,7 +49,7 @@ export class AuthService {
     const { refreshToken } = await this.refreshTokens.issue(user.id);
 
     return {
-      user: this.toSafeUser(user),
+      user: toSafeUser(user),
       accessToken,
       refreshToken,
     };
@@ -81,7 +81,7 @@ export class AuthService {
     const { refreshToken } = await this.refreshTokens.issue(user.id);
 
     return {
-      user: this.toSafeUser(user),
+      user: toSafeUser(user),
       accessToken,
       refreshToken,
     };
@@ -105,7 +105,7 @@ export class AuthService {
     const issued = await this.refreshTokens.issue(user.id);
 
     return {
-      user: this.toSafeUser(user),
+      user: toSafeUser(user),
       accessToken,
       refreshToken: issued.refreshToken,
     };
@@ -124,18 +124,5 @@ export class AuthService {
     return this.jwtService.signAsync({
       sub: userId,
     });
-  }
-
-  private toSafeUser(user: User) {
-    return {
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      isActive: user.isActive,
-      emailVerifiedAt: user.emailVerifiedAt,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
   }
 }

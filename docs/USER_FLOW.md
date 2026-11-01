@@ -104,6 +104,18 @@ POST /api/v1/auth/login
 }
 ```
 
+### Current user — `GET /api/v1/users/me`
+
+**Module:** `src/modules/users/` (`users.controller.ts`, guarded by `JwtAuthGuard`)
+
+Ownership is derived from the access token (`request.user.id`); the endpoint accepts no user id. Returns the same safe-user shape embedded in auth responses (no `passwordHash`, no `defaultCurrency`, no tokens). 401 when the token is missing/invalid or the user is deleted/deactivated.
+
+```text
+GET /api/v1/users/me
+Authorization: Bearer <accessToken>
+→ 200 {success:true, data:{id, email, firstName, lastName, isActive, emailVerifiedAt, createdAt, updatedAt}}
+```
+
 ---
 
 ## Use Case 2 — Manage Accounts (money containers)

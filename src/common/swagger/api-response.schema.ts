@@ -95,6 +95,54 @@ export const accountSchema: SchemaObject = {
   },
 };
 
+export const userSchema: SchemaObject = {
+  type: 'object',
+  properties: {
+    id: {
+      type: 'string',
+      format: 'uuid',
+      example: '550e8400-e29b-41d4-a716-446655440000',
+    },
+    email: {
+      type: 'string',
+      format: 'email',
+      example: 'johndoe@example.com',
+    },
+    firstName: {
+      type: 'string',
+      nullable: true,
+      maxLength: 100,
+      example: 'John',
+    },
+    lastName: {
+      type: 'string',
+      nullable: true,
+      maxLength: 100,
+      example: 'Doe',
+    },
+    isActive: {
+      type: 'boolean',
+      example: true,
+    },
+    emailVerifiedAt: {
+      type: 'string',
+      format: 'date-time',
+      nullable: true,
+      example: null,
+    },
+    createdAt: {
+      type: 'string',
+      format: 'date-time',
+      example: '2026-01-15T08:30:00.000Z',
+    },
+    updatedAt: {
+      type: 'string',
+      format: 'date-time',
+      example: '2026-01-15T08:30:00.000Z',
+    },
+  },
+};
+
 export const transactionSchema: SchemaObject = {
   type: 'object',
   properties: {
@@ -453,7 +501,8 @@ export const budgetProgressSchema: SchemaObject = {
   },
 };
 
-export function apiResponseSchema(data: SchemaObject): SchemaObject {  return {
+export function apiResponseSchema(data: SchemaObject): SchemaObject {
+  return {
     type: 'object',
     required: ['success', 'data'],
     properties: {

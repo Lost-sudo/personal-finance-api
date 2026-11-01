@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { UsersModule } from '../users/users.module.js';
@@ -10,7 +10,8 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 
 @Module({
   imports: [
-    UsersModule,
+    // UsersModule is forward-referenced: its controller depends on this module's guard.
+    forwardRef(() => UsersModule),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
