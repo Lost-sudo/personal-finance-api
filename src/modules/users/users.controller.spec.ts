@@ -9,6 +9,7 @@ describe('UsersController', () => {
 
   const usersServiceMock = {
     findById: vi.fn(),
+    updateMe: vi.fn(),
   };
 
   const prismaUser = {
@@ -91,5 +92,46 @@ describe('UsersController', () => {
     await expect(controller.getMe({ id: 'user-1' })).rejects.toThrow(
       UnauthorizedException,
     );
+  });
+
+  it('updates the profile from the token identity and returns the safe projection', async () => {
+    usersServiceMock.updateMe.mockResolvedValue({
+      ...prismaUser,
+      firstName: 'Renamed',
+      lastName: 'Person',
+    });
+
+    const result = await controller.updateMe(
+      { id: 'user-1' },
+      { firstName: 'Renamed', lastName: 'Person' },
+    );
+
+    expect(usersServiceMock.updateMe).toHaveBeenCalledWith('user-1', {
+      firstName: 'Renamed',
+      lastName: 'Person',
+    });
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        id: 'user-1',
+        email: 'casey@example.com',
+        firstName: 'Renamed',
+        lastName: 'Person',
+      },
+    });
+  });
+
+  it('never exposes sensitive fields after an update', async () => {
+    usersServiceMock.updateMe.mockResolvedValue(prismaUser);
+
+    const result = await controller.updateMe(
+      { id: 'user-1' },
+      { firstName: 'Casey', lastName: 'Example' },
+    );
+
+    expect(result.data).not.toHaveProperty('passwordHash');
+    expect(result.data).not.toHaveProperty('defaultCurrency');
+    expect(result.data).not.toHaveProperty('accessToken');
+    expect(result.data).not.toHaveProperty('refreshToken');
   });
 });

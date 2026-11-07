@@ -36,4 +36,16 @@ export class UsersService {
       },
     });
   }
+
+  async updateMe(id: string, data: { firstName: string; lastName: string }) {
+    // Ownership comes from the access token, never the body. A missing
+    // user surfaces as Prisma P2025 → 404 via the global filter.
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        firstName: data.firstName,
+        lastName: data.lastName,
+      },
+    });
+  }
 }

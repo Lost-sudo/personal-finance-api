@@ -1,6 +1,8 @@
 import {
+  Body,
   Controller,
   Get,
+  Patch,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
@@ -17,8 +19,13 @@ import {
   apiResponseSchema,
   userSchema,
 } from '../../common/swagger/api-response.schema.js';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { successResponse } from '../../common/utils/api-response.js';
 import { toSafeUser } from '../../common/utils/safe-user.js';
+import {
+  updateProfileSchema,
+  type UpdateProfileDto,
+} from './dto/update-profile.dto.js';
 import { UsersService } from './users.service.js';
 
 @ApiTags('Users')
@@ -49,5 +56,27 @@ export class UsersController {
     }
 
     return successResponse(toSafeUser(current));
+  }
+
+  @ApiOperation({
+    summary: 'Update the current user profile',
+    description:
+      'Updates the authenticated user’s editable profile fields (first and last name only). Ownership is derived from the access token; the strict DTO rejects read-only fields such as email, id, status, and dates.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Profile updated.',
+    schema: apiResponseSchema(userSchema),
+  })
+  @ApiResponse({ status: 400, description: 'Validation failed.' })
+  @ApiResponse({ status: 401, description: 'Unauthorized.' })
+  @Patch('me')
+  async updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(updateProfileSchema)) dto: UpdateProfileDto,
+  ) {
+    const updated = await this.usersService.updateMe(user.id, dto);
+
+    return successResponse(toSafeUser(updated));
   }
 }

@@ -116,6 +116,20 @@ Authorization: Bearer <accessToken>
 → 200 {success:true, data:{id, email, firstName, lastName, isActive, emailVerifiedAt, createdAt, updatedAt}}
 ```
 
+### Profile update — `PATCH /api/v1/users/me`
+
+**Module:** `src/modules/users/` (`users.controller.ts`, guarded by `JwtAuthGuard`, body validated by `ZodValidationPipe(updateProfileSchema)`)
+
+Updates the authenticated user’s first and last name only. The strict DTO rejects read-only fields (`email`, `id`, `isActive`, dates, …) with `400`; ownership comes from the access token, never the body. Both names are required, trimmed, and limited to 50 characters. Returns the same safe-user shape as `GET /users/me`.
+
+```text
+PATCH /api/v1/users/me
+Authorization: Bearer <accessToken>
+{ "firstName": "Juan", "lastName": "Dela Cruz" }
+→ 200 {success:true, data:{id, email, firstName, lastName, isActive, emailVerifiedAt, createdAt, updatedAt}}
+→ 400 validation failed | 401 missing/invalid token
+```
+
 ---
 
 ## Use Case 2 — Manage Accounts (money containers)

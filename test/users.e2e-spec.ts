@@ -86,6 +86,69 @@ describe('Users E2E', () => {
       .expect(401);
   });
 
+  it('updates the current user’s names and persists them', async () => {
+    const response = await request(app.getHttpServer())
+      .patch('/api/v1/users/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ firstName: 'Updated', lastName: 'Name' })
+      .expect(200);
+
+    expect(response.body.success).toBe(true);
+    expect(response.body.data).toMatchObject({
+      id: userId,
+      email: testEmail,
+      firstName: 'Updated',
+      lastName: 'Name',
+      isActive: true,
+    });
+    expect(response.body.data).not.toHaveProperty('passwordHash');
+    expect(response.body.data).not.toHaveProperty('defaultCurrency');
+
+    const persisted = await prisma.user.findUnique({ where: { id: userId } });
+    expect(persisted?.firstName).toBe('Updated');
+    expect(persisted?.lastName).toBe('Name');
+
+    const me = await request(app.getHttpServer())
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(me.body.data).toMatchObject({
+      firstName: 'Updated',
+      lastName: 'Name',
+    });
+  });
+
+  it('rejects a profile update without an access token', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/v1/users/me')
+      .send({ firstName: 'No', lastName: 'Token' })
+      .expect(401);
+  });
+
+  it('rejects whitespace-only names with a validation error', async () => {
+    const response = await request(app.getHttpServer())
+      .patch('/api/v1/users/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ firstName: '   ', lastName: 'Name' })
+      .expect(400);
+
+    expect(response.body.message).toBe('Validation failed');
+    expect(response.body.errors).toBeDefined();
+  });
+
+  it('rejects read-only fields in the update body', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/v1/users/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        firstName: 'Updated',
+        lastName: 'Name',
+        email: 'attacker@example.com',
+        isActive: false,
+      })
+      .expect(400);
+  });
+
   it('rejects a deactivated user', async () => {
     await prisma.user.update({
       where: { id: userId },
