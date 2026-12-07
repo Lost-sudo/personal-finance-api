@@ -26,20 +26,28 @@ export class BudgetsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateBudgetDto) {
-    await this.validateCategory(userId, dto.categoryId);
-    await this.assertNoOverlap(userId, dto.categoryId, dto.startDate, dto.endDate);
-
-    return this.prisma.budget.create({
-      data: {
+    return this.prisma.$transaction(async (tx) => {
+      await this.validateCategory(tx, userId, dto.categoryId);
+      await this.assertNoOverlap(
+        tx,
         userId,
-        name: dto.name,
-        categoryId: dto.categoryId,
-        amount: dto.amount,
-        period: dto.period,
-        startDate: dto.startDate,
-        endDate: dto.endDate,
-      },
-    });
+        dto.categoryId,
+        dto.startDate,
+        dto.endDate,
+      );
+
+      return tx.budget.create({
+        data: {
+          userId,
+          name: dto.name,
+          categoryId: dto.categoryId,
+          amount: dto.amount,
+          period: dto.period,
+          startDate: dto.startDate,
+          endDate: dto.endDate,
+        },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async findAll(userId: string, query: BudgetQueryDto) {
@@ -141,46 +149,37 @@ export class BudgetsService {
   }
 
   async update(userId: string, id: string, dto: UpdateBudgetDto) {
-    const budget = await this.prisma.budget.findFirst({
-      where: {
-        id,
-        userId,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const budget = await tx.budget.findFirst({
+        where: { id, userId },
+      });
 
-    if (!budget) {
-      throw new NotFoundException('Budget not found');
-    }
+      if (!budget) {
+        throw new NotFoundException('Budget not found');
+      }
 
-    const categoryId = dto.categoryId ?? budget.categoryId;
-    const startDate =
-      dto.startDate ?? budget.startDate.toISOString();
-    const endDate = dto.endDate ?? budget.endDate.toISOString();
+      const categoryId = dto.categoryId ?? budget.categoryId;
+      const startDate = dto.startDate ?? budget.startDate.toISOString();
+      const endDate = dto.endDate ?? budget.endDate.toISOString();
 
-    if (new Date(startDate) >= new Date(endDate)) {
-      throw new BadRequestException('startDate must be before endDate');
-    }
+      if (new Date(startDate) >= new Date(endDate)) {
+        throw new BadRequestException('startDate must be before endDate');
+      }
 
-    if (dto.categoryId && dto.categoryId !== budget.categoryId) {
-      await this.validateCategory(userId, dto.categoryId);
-    }
+      if (dto.categoryId && dto.categoryId !== budget.categoryId) {
+        await this.validateCategory(tx, userId, dto.categoryId);
+      }
 
-    if (
-      categoryId !== budget.categoryId ||
-      dto.startDate !== undefined ||
-      dto.endDate !== undefined
-    ) {
-      await this.assertNoOverlap(userId, categoryId, startDate, endDate, id);
-    }
+      if (
+        categoryId !== budget.categoryId ||
+        dto.startDate !== undefined ||
+        dto.endDate !== undefined
+      ) {
+        await this.assertNoOverlap(tx, userId, categoryId, startDate, endDate, id);
+      }
 
-    return this.prisma.budget.update({
-      where: {
-        id,
-      },
-      data: {
-        ...dto,
-      },
-    });
+      return tx.budget.update({ where: { id }, data: { ...dto } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   async remove(userId: string, id: string) {
@@ -203,8 +202,12 @@ export class BudgetsService {
     });
   }
 
-  private async validateCategory(userId: string, categoryId: string) {
-    const category = await this.prisma.category.findFirst({
+  private async validateCategory(
+    client: Prisma.TransactionClient,
+    userId: string,
+    categoryId: string,
+  ) {
+    const category = await client.category.findFirst({
       where: {
         id: categoryId,
         userId,
@@ -227,13 +230,14 @@ export class BudgetsService {
   }
 
   private async assertNoOverlap(
+    client: Prisma.TransactionClient,
     userId: string,
     categoryId: string,
     startDate: string,
     endDate: string,
     excludeId?: string,
   ) {
-    const overlapping = await this.prisma.budget.findFirst({
+    const overlapping = await client.budget.findFirst({
       where: {
         userId,
         categoryId,

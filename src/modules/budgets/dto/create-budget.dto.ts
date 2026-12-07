@@ -12,8 +12,8 @@ export const createBudgetSchema = z
       .number({ message: 'Amount is required' })
       .positive('Amount must be positive')
       .refine(
-        (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9,
-        'Amount must have at most 2 decimal places',
+        (value) => Number.isSafeInteger(value * 100),
+        'Amount must be representable exactly to the cent',
       ),
     period: z.enum(['WEEKLY', 'MONTHLY', 'YEARLY', 'CUSTOM']),
     startDate: z.iso.datetime('startDate must be a valid DateTime'),

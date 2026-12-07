@@ -17,6 +17,7 @@ describe('BudgetsService', () => {
   let service: BudgetsService;
 
   const prismaMock = {
+    $transaction: vi.fn(),
     budget: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -67,6 +68,9 @@ describe('BudgetsService', () => {
     service = module.get<BudgetsService>(BudgetsService);
 
     vi.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(
+      async (callback: (tx: typeof prismaMock) => unknown) => callback(prismaMock),
+    );
   });
 
   describe('create', () => {
